@@ -12,6 +12,15 @@ on:
           - both
           - aab
           - apk
+      play_track:
+        description: Auto-upload AAB to Google Play track (if PLAY_STORE_SERVICE_ACCOUNT_JSON is set)
+        required: false
+        default: internal
+        type: choice
+        options:
+          - internal
+          - alpha
+          - none
 
 concurrency:
   group: android-release-${{ github.ref }}
@@ -97,3 +106,13 @@ jobs:
             android/app/build/outputs/mapping/release/mapping.txt
           if-no-files-found: warn
           retention-days: 30
+
+      - name: Upload AAB to Google Play
+        if: inputs.artifact_type != 'apk' && inputs.play_track != 'none'
+        uses: r0adkll/upload-google-play@v1
+        with:
+          serviceAccountJsonPlainText: ${{ secrets.PLAY_STORE_SERVICE_ACCOUNT_JSON }}
+          packageName: com.ecubix.atelier
+          releaseFiles: android/app/build/outputs/bundle/release/*.aab
+          track: ${{ inputs.play_track || 'internal' }}
+          status: completed
