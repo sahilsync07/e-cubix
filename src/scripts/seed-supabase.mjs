@@ -61,7 +61,7 @@ async function main() {
 
   for (let i = 0; i < catalogRows.length; i += 500) {
     const chunk = catalogRows.slice(i, i + 500);
-    const { error } = await sb.from('image_catalog').upsert(chunk, { onConflict: 'id' });
+    const { error } = await sb.from('cubix_image_catalog').upsert(chunk, { onConflict: 'id' });
     if (error) throw error;
   }
   console.log(`Seeded ${catalogRows.length} image_catalog entries.`);
@@ -92,10 +92,10 @@ async function main() {
   }
 
   for (const u of usersToSeed) {
-    const { data: existing } = await sb.from('profiles').select('id').eq('phone', u.phone).maybeSingle();
+    const { data: existing } = await sb.from('cubix_profiles').select('id').eq('phone', u.phone).maybeSingle();
     if (existing) continue;
     const id = crypto.randomUUID();
-    const { error } = await sb.from('profiles').insert({
+    const { error } = await sb.from('cubix_profiles').insert({
       id,
       name: u.name,
       phone: u.phone,
@@ -109,7 +109,7 @@ async function main() {
     if (error) throw error;
 
     if (u.plants.length > 0) {
-      const { error: upErr } = await sb.from('user_plants').insert(
+      const { error: upErr } = await sb.from('cubix_user_plants').insert(
         u.plants.map((pid) => ({
           user_id: id,
           plant_id: pid,

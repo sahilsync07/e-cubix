@@ -111,7 +111,7 @@ export const supabaseStore: StoreAdapter = {
 
   async getPlants() {
     const sb = getSupabaseAdmin();
-    const { data, error } = await sb.from('plants').select('*').order('sort_order', { ascending: true });
+    const { data, error } = await sb.from('cubix_plants').select('*').order('sort_order', { ascending: true });
     if (error) throw new Error(error.message);
     if (!data || data.length === 0) return DEFAULT_PLANTS;
     return data.map((p) => ({
@@ -127,8 +127,8 @@ export const supabaseStore: StoreAdapter = {
   async getUserById(id) {
     const sb = getSupabaseAdmin();
     const { data, error } = await sb
-      .from('profiles')
-      .select('*, user_plants(plant_id, can_upload)')
+      .from('cubix_profiles')
+      .select('*, cubix_user_plants(plant_id, can_upload)')
       .eq('id', id)
       .maybeSingle();
     if (error) throw new Error(error.message);
@@ -139,8 +139,8 @@ export const supabaseStore: StoreAdapter = {
     const sb = getSupabaseAdmin();
     const normalized = normalizePhone(phone);
     const { data, error } = await sb
-      .from('profiles')
-      .select('*, user_plants(plant_id, can_upload)')
+      .from('cubix_profiles')
+      .select('*, cubix_user_plants(plant_id, can_upload)')
       .eq('phone', normalized)
       .maybeSingle();
     if (error) throw new Error(error.message);
@@ -150,8 +150,8 @@ export const supabaseStore: StoreAdapter = {
   async listUsers() {
     const sb = getSupabaseAdmin();
     const { data, error } = await sb
-      .from('profiles')
-      .select('*, user_plants(plant_id, can_upload)')
+      .from('cubix_profiles')
+      .select('*, cubix_user_plants(plant_id, can_upload)')
       .order('created_at', { ascending: true });
     if (error) throw new Error(error.message);
     return (data || []).map((r) => mapProfileRow(r as DbProfileRow));
@@ -189,13 +189,13 @@ export const supabaseStore: StoreAdapter = {
       if (input.revokeSessions) nextTokenVersion += 1;
       updatePayload.token_version = nextTokenVersion;
 
-      const { error } = await sb.from('profiles').update(updatePayload).eq('id', existing.id);
+      const { error } = await sb.from('cubix_profiles').update(updatePayload).eq('id', existing.id);
       if (error) throw new Error(error.message);
 
       if (input.plants) {
-        await sb.from('user_plants').delete().eq('user_id', existing.id);
+        await sb.from('cubix_user_plants').delete().eq('user_id', existing.id);
         if (input.plants.length > 0) {
-          const { error: upErr } = await sb.from('user_plants').insert(
+          const { error: upErr } = await sb.from('cubix_user_plants').insert(
             input.plants.map((p: UserPlantAssignment) => ({
               user_id: existing!.id,
               plant_id: p.plantId,
@@ -216,7 +216,7 @@ export const supabaseStore: StoreAdapter = {
     }
 
     const newId = crypto.randomUUID();
-    const { error } = await sb.from('profiles').insert({
+    const { error } = await sb.from('cubix_profiles').insert({
       id: newId,
       name: input.name.trim(),
       phone,
@@ -232,7 +232,7 @@ export const supabaseStore: StoreAdapter = {
     if (error) throw new Error(error.message);
 
     if (input.plants && input.plants.length > 0) {
-      const { error: upErr } = await sb.from('user_plants').insert(
+      const { error: upErr } = await sb.from('cubix_user_plants').insert(
         input.plants.map((p) => ({
           user_id: newId,
           plant_id: p.plantId,
@@ -249,7 +249,7 @@ export const supabaseStore: StoreAdapter = {
 
   async touchUserLogin(userId) {
     const sb = getSupabaseAdmin();
-    await sb.from('profiles').update({ last_login_at: new Date().toISOString() }).eq('id', userId);
+    await sb.from('cubix_profiles').update({ last_login_at: new Date().toISOString() }).eq('id', userId);
   },
 
   async getImageCatalog() {
@@ -260,7 +260,7 @@ export const supabaseStore: StoreAdapter = {
 
     while (true) {
       const { data, error } = await sb
-        .from('image_catalog')
+        .from('cubix_image_catalog')
         .select('*')
         .range(from, from + pageSize - 1);
       if (error) throw new Error(error.message);
@@ -290,7 +290,7 @@ export const supabaseStore: StoreAdapter = {
 
   async replaceImageCatalog(entries) {
     const sb = getSupabaseAdmin();
-    const { error: delErr } = await sb.from('image_catalog').delete().neq('id', '');
+    const { error: delErr } = await sb.from('cubix_image_catalog').delete().neq('id', '');
     if (delErr) throw new Error(delErr.message);
 
     const chunkSize = 500;
@@ -309,7 +309,7 @@ export const supabaseStore: StoreAdapter = {
         source: e.source,
         updated_at: e.updatedAt,
       }));
-      const { error } = await sb.from('image_catalog').insert(chunk);
+      const { error } = await sb.from('cubix_image_catalog').insert(chunk);
       if (error) throw new Error(error.message);
     }
 
@@ -318,7 +318,7 @@ export const supabaseStore: StoreAdapter = {
 
   async upsertImageCatalogEntry(entry) {
     const sb = getSupabaseAdmin();
-    const { error } = await sb.from('image_catalog').upsert({
+    const { error } = await sb.from('cubix_image_catalog').upsert({
       id: entry.id,
       file_id: entry.fileId || null,
       file_name: entry.fileName,
@@ -338,14 +338,14 @@ export const supabaseStore: StoreAdapter = {
 
   async deleteImageCatalogByFileId(fileId) {
     const sb = getSupabaseAdmin();
-    const { error } = await sb.from('image_catalog').delete().eq('file_id', fileId);
+    const { error } = await sb.from('cubix_image_catalog').delete().eq('file_id', fileId);
     if (error) throw new Error(error.message);
   },
 
   async listImageAliases() {
     const sb = getSupabaseAdmin();
     const { data, error } = await sb
-      .from('image_aliases')
+      .from('cubix_image_aliases')
       .select('*')
       .order('created_at', { ascending: false });
     if (error) throw new Error(error.message);
@@ -365,7 +365,7 @@ export const supabaseStore: StoreAdapter = {
     const normCode = normalizeCode(input.normCode);
     const normColor = normalizeColor(input.normColor);
     const { data, error } = await sb
-      .from('image_aliases')
+      .from('cubix_image_aliases')
       .upsert(
         {
           norm_code: normCode,
@@ -382,7 +382,7 @@ export const supabaseStore: StoreAdapter = {
 
     // Update live stock rows matching this alias
     await sb
-      .from('plant_stock')
+      .from('cubix_plant_stock')
       .update({ image_url: data.image_url, match_type: 'alias' })
       .eq('code', normCode)
       .eq('color', normColor);
@@ -400,7 +400,7 @@ export const supabaseStore: StoreAdapter = {
 
   async deleteImageAlias(id) {
     const sb = getSupabaseAdmin();
-    const { error } = await sb.from('image_aliases').delete().eq('id', id);
+    const { error } = await sb.from('cubix_image_aliases').delete().eq('id', id);
     if (error) throw new Error(error.message);
   },
 
@@ -411,7 +411,7 @@ export const supabaseStore: StoreAdapter = {
     let from = 0;
 
     while (true) {
-      let query = sb.from('plant_stock').select('*').range(from, from + pageSize - 1);
+      let query = sb.from('cubix_plant_stock').select('*').range(from, from + pageSize - 1);
       if (plantId) query = query.eq('plant_id', plantId);
       const { data, error } = await query;
       if (error) throw new Error(error.message);
@@ -427,7 +427,7 @@ export const supabaseStore: StoreAdapter = {
   async listUploads(plantId, limit = 30) {
     const sb = getSupabaseAdmin();
     let query = sb
-      .from('stock_uploads')
+      .from('cubix_stock_uploads')
       .select('*')
       .order('created_at', { ascending: false })
       .limit(limit);
@@ -455,7 +455,7 @@ export const supabaseStore: StoreAdapter = {
 
   async publishPlantStock(input: PublishPlantStockInput) {
     const sb = getSupabaseAdmin();
-    const { data: uploadId, error } = await sb.rpc('publish_plant_stock', {
+    const { data: uploadId, error } = await sb.rpc('cubix_publish_plant_stock', {
       p_plant_id: input.plantId,
       p_uploaded_by: input.uploadedBy,
       p_uploaded_by_name: input.uploadedByName,
@@ -491,7 +491,7 @@ export const supabaseStore: StoreAdapter = {
 
   async rollbackUpload(uploadId, actorId, actorName) {
     const sb = getSupabaseAdmin();
-    const { data, error } = await sb.from('stock_uploads').select('*').eq('id', uploadId).single();
+    const { data, error } = await sb.from('cubix_stock_uploads').select('*').eq('id', uploadId).single();
     if (error || !data) throw new Error('Upload record not found');
 
     // Re-parse & re-link from stored raw_json via dynamic import to avoid circular dependency
@@ -518,7 +518,7 @@ export const supabaseStore: StoreAdapter = {
 
   async updateUploadMirrorSha(uploadId, commitSha) {
     const sb = getSupabaseAdmin();
-    await sb.from('stock_uploads').update({ github_commit_sha: commitSha }).eq('id', uploadId);
+    await sb.from('cubix_stock_uploads').update({ github_commit_sha: commitSha }).eq('id', uploadId);
   },
 
   async restoreFromMirrorSnapshot(snapshot: MirrorSnapshot) {
@@ -555,7 +555,7 @@ export const supabaseStore: StoreAdapter = {
 
   async getSettings() {
     const sb = getSupabaseAdmin();
-    const { data } = await sb.from('app_settings').select('value').eq('key', 'global').maybeSingle();
+    const { data } = await sb.from('cubix_app_settings').select('value').eq('key', 'global').maybeSingle();
     const defaults: AppSettings = {
       dailyCodeRequiredGlobally: process.env.DAILY_CODE_REQUIRED !== 'false',
       lastImageKitSyncAt: null,
@@ -569,7 +569,7 @@ export const supabaseStore: StoreAdapter = {
   async updateSettings(patch) {
     const sb = getSupabaseAdmin();
     const merged = { ...(await this.getSettings()), ...patch };
-    const { error } = await sb.from('app_settings').upsert({
+    const { error } = await sb.from('cubix_app_settings').upsert({
       key: 'global',
       value: merged,
       updated_at: new Date().toISOString(),
@@ -581,7 +581,7 @@ export const supabaseStore: StoreAdapter = {
   async saveOrder(input) {
     const sb = getSupabaseAdmin();
     const id = crypto.randomUUID();
-    const { error } = await sb.from('orders').insert({
+    const { error } = await sb.from('cubix_orders').insert({
       id,
       user_id: input.userId,
       distributor_name: input.distributorName,
