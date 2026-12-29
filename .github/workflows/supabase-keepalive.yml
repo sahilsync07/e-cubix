@@ -1,0 +1,49 @@
+name: Supabase Keep-Alive
+
+on:
+  schedule:
+    # Run every 3 days at 03:00 UTC to keep free-tier Supabase active
+    - cron: '0 3 */3 * *'
+  workflow_dispatch:
+
+concurrency:
+  group: supabase-keepalive
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  ping-health:
+    name: Ping /api/health
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check health endpoint
+        env:
+          APP_URL: ${{ vars.APP_URL }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          if [ -z "$APP_URL" ]; then
+            echo "vars.APP_URL is not configured in GitHub Repository Variables yet; skipping health ping."
+            exit 0
+          fi
+
+          TARGET="${APP_URL%/}/api/health"
+          echo "Pinging $TARGET"
+
+          if [ -n "$CRON_SECRET" ]; then
+            STATUS=$(curl -sS -m 30 -o /tmp/health.json -w "%{http_code}" \
+              -H "Authorization: Bearer ${CRON_SECRET}" \
+              "$TARGET")
+          else
+            STATUS=$(curl -sS -m 30 -o /tmp/health.json -w "%{http_code}" "$TARGET")
+          fi
+
+          cat /tmp/health.json
+          echo ""
+
+          if [ "$STATUS" -lt 200 ] || [ "$STATUS" -ge 300 ]; then
+            echo "Health check failed with HTTP $STATUS"
+            exit 1
+          fi
