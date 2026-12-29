@@ -19,7 +19,7 @@ enum class SortOption(val label: String) {
 object CubixConstants {
     val CATEGORIES = listOf("All", "Men", "Women", "Girls", "Boys", "Men XL", "Women XL")
 
-    const val DEFAULT_SERVER_URL = "http://10.0.2.2:3000"
+    const val DEFAULT_SERVER_URL = "https://e-cubix.vercel.app"
 
     val COLOR_HEX_MAP: Map<String, Long> = mapOf(
         "black" to 0xFF1F2937,
