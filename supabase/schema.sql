@@ -150,6 +150,7 @@ create or replace function public.cubix_publish_plant_stock(
 ) returns uuid
 language plpgsql
 security definer
+set search_path = public
 as $$
 declare
   v_upload_id uuid;
@@ -213,3 +214,35 @@ alter table public.cubix_stock_uploads enable row level security;
 alter table public.cubix_plant_stock enable row level security;
 alter table public.cubix_app_settings enable row level security;
 alter table public.cubix_orders enable row level security;
+
+-- Lock down SECURITY DEFINER RPC & table grants strictly to service_role
+revoke execute on function public.cubix_publish_plant_stock(
+  text, uuid, text, text, text, int, int, int, int, jsonb, jsonb
+) from public, anon, authenticated;
+grant execute on function public.cubix_publish_plant_stock(
+  text, uuid, text, text, text, int, int, int, int, jsonb, jsonb
+) to service_role;
+
+revoke all on table
+  public.cubix_plants,
+  public.cubix_profiles,
+  public.cubix_user_plants,
+  public.cubix_image_catalog,
+  public.cubix_image_aliases,
+  public.cubix_stock_uploads,
+  public.cubix_plant_stock,
+  public.cubix_app_settings,
+  public.cubix_orders
+from public, anon, authenticated;
+
+grant all on table
+  public.cubix_plants,
+  public.cubix_profiles,
+  public.cubix_user_plants,
+  public.cubix_image_catalog,
+  public.cubix_image_aliases,
+  public.cubix_stock_uploads,
+  public.cubix_plant_stock,
+  public.cubix_app_settings,
+  public.cubix_orders
+to service_role;

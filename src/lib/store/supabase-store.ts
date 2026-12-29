@@ -41,7 +41,7 @@ interface DbProfileRow {
   last_login_at: string | null;
   created_at: string;
   updated_at: string;
-  user_plants?: { plant_id: string; can_upload: boolean }[];
+  cubix_user_plants?: { plant_id: string; can_upload: boolean }[];
 }
 
 function mapProfileRow(row: DbProfileRow): UserProfile {
@@ -55,7 +55,7 @@ function mapProfileRow(row: DbProfileRow): UserProfile {
     isActive: row.is_active,
     requireDailyCode: row.require_daily_code,
     tokenVersion: row.token_version,
-    plants: (row.user_plants || []).map((up) => ({
+    plants: (row.cubix_user_plants || []).map((up) => ({
       plantId: up.plant_id,
       canUpload: up.can_upload,
     })),
@@ -422,6 +422,15 @@ export const supabaseStore: StoreAdapter = {
     }
 
     return all;
+  },
+
+  async countStockRows() {
+    const sb = getSupabaseAdmin();
+    const { count, error } = await sb
+      .from('cubix_plant_stock')
+      .select('id', { count: 'exact', head: true });
+    if (error) throw new Error(error.message);
+    return count ?? 0;
   },
 
   async listUploads(plantId, limit = 30) {

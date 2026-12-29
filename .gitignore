@@ -27,7 +27,13 @@ Thumbs.db
 android/.gradle/
 android/.gradle-tool/
 android/.idea/
+android/.kotlin/
 android/build/
 android/app/build/
 android/local.properties
 android/*.iml
+
+# Local release bundles & generated Play Store assets
+cubix-android-release.zip
+cubix-android-release/
+play-store-assets/

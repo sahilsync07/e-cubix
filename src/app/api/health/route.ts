@@ -8,13 +8,16 @@ export async function GET(req: Request) {
 
   try {
     const db = await getStore();
-    const [plants, stockRows] = await Promise.all([db.getPlants(), db.listStockRows()]);
+    const [plants, stockRowsCount] = await Promise.all([
+      db.getPlants(),
+      db.countStockRows ? db.countStockRows() : db.listStockRows().then((r) => r.length),
+    ]);
     return NextResponse.json({
       ok: true,
       mode: db.mode,
       cronAuthorized: isCronAuthorized,
       plantsCount: plants.length,
-      stockRowsCount: stockRows.length,
+      stockRowsCount,
       timestamp: new Date().toISOString(),
     });
   } catch (err) {

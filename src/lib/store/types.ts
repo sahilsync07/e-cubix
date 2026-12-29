@@ -62,6 +62,7 @@ export interface StoreAdapter {
   }): Promise<ImageAlias>;
   deleteImageAlias(id: string): Promise<void>;
   listStockRows(plantId?: string): Promise<PlantStockRow[]>;
+  countStockRows?(): Promise<number>;
   listUploads(plantId?: string, limit?: number): Promise<StockUploadRecord[]>;
   publishPlantStock(input: PublishPlantStockInput): Promise<StockUploadRecord>;
   rollbackUpload(uploadId: string, actorId: string | null, actorName: string): Promise<StockUploadRecord>;

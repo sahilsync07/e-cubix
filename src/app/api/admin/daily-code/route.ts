@@ -29,10 +29,20 @@ export async function PATCH(req: Request) {
     return NextResponse.json({ error: 'Super Admin access required' }, { status: 403 });
   }
 
-  const body = (await req.json()) as { dailyCodeRequiredGlobally?: boolean };
-  const db = await getStore();
-  const updated = await db.updateSettings({
-    dailyCodeRequiredGlobally: Boolean(body.dailyCodeRequiredGlobally),
-  });
-  return NextResponse.json({ dailyCodeRequiredGlobally: updated.dailyCodeRequiredGlobally });
+  try {
+    const body = (await req.json()) as { dailyCodeRequiredGlobally?: boolean };
+    const db = await getStore();
+    const updated = await db.updateSettings({
+      dailyCodeRequiredGlobally: Boolean(body.dailyCodeRequiredGlobally),
+    });
+    return NextResponse.json({ dailyCodeRequiredGlobally: updated.dailyCodeRequiredGlobally });
+  } catch (err) {
+    if (err instanceof SyntaxError) {
+      return NextResponse.json({ error: 'Invalid JSON request body.' }, { status: 400 });
+    }
+    return NextResponse.json(
+      { error: err instanceof Error ? err.message : 'Failed to update setting' },
+      { status: 500 },
+    );
+  }
 }

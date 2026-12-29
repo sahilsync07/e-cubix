@@ -78,6 +78,9 @@ export async function POST(req: Request) {
       mode: db.mode,
     });
   } catch (err) {
+    if (err instanceof SyntaxError) {
+      return NextResponse.json({ error: 'Invalid JSON request body.' }, { status: 400 });
+    }
     return NextResponse.json(
       { error: err instanceof Error ? err.message : 'Login failed' },
       { status: 500 },
