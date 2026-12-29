@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { Heart, Home, RefreshCw, Search, ShoppingBag, SlidersHorizontal, Upload } from 'lucide-react';
+import { Heart, Home, RefreshCw, Search, ShoppingBag, SlidersHorizontal, Upload, X } from 'lucide-react';
 import { CATEGORIES, COLOR_HEX } from '@/lib/constants';
 import type { AggregatedCatalogItem, CategoryName, Plant, PublicUser } from '@/lib/types';
 import { AppHeader } from './AppHeader';
@@ -38,6 +38,7 @@ export function CatalogClient({
   const [query, setQuery] = useState('');
   const [shown, setShown] = useState(PAGE_SIZE);
   const [refreshing, setRefreshing] = useState(false);
+  const [openingUpload, setOpeningUpload] = useState(false);
 
   const [savedKeys, setSavedKeys] = useState<Set<string>>(new Set());
   const [bagMap, setBagMap] = useState<Map<string, AggregatedCatalogItem>>(new Map());
@@ -286,13 +287,7 @@ export function CatalogClient({
     <div className="app">
       <AppHeader
         user={user}
-        subtitle={
-          source === 'github_mirror'
-            ? `${user.name} · GitHub Mirror Fallback`
-            : `${user.name} · Live 6-Plant Stock`
-        }
-        onBagClick={() => setTab('bag')}
-        bagCount={bagItems.length}
+        subtitle={source === 'github_mirror' ? `${user.name} · Backup View` : undefined}
       />
 
       {tab === 'home' && (
@@ -312,15 +307,21 @@ export function CatalogClient({
               <button
                 type="button"
                 onClick={() => void refreshCatalog()}
+                disabled={refreshing}
                 style={{
                   border: 'none',
-                  background: 'transparent',
-                  cursor: 'pointer',
+                  background: '#F1F3F5',
+                  cursor: refreshing ? 'wait' : 'pointer',
                   color: 'var(--ink-secondary)',
+                  borderRadius: 999,
+                  width: 32,
+                  height: 32,
                   display: 'grid',
                   placeItems: 'center',
+                  flexShrink: 0,
                 }}
                 title="Refresh live stock"
+                aria-label="Refresh live stock"
               >
                 <RefreshCw size={15} className={refreshing ? 'animate-spin' : ''} />
               </button>
@@ -329,8 +330,8 @@ export function CatalogClient({
                 onClick={() => setFilterOpen((o) => !o)}
                 style={{
                   border: 'none',
-                  background: hasActiveFilter ? '#111111' : '#F1F3F5',
-                  color: hasActiveFilter ? '#FFFFFF' : '#111111',
+                  background: hasActiveFilter || filterOpen ? '#111111' : '#F1F3F5',
+                  color: hasActiveFilter || filterOpen ? '#FFFFFF' : '#111111',
                   borderRadius: 999,
                   width: 32,
                   height: 32,
@@ -341,6 +342,7 @@ export function CatalogClient({
                 }}
                 title="Sort & Filters"
                 aria-label="Sort & Filters"
+                aria-expanded={filterOpen}
               >
                 <SlidersHorizontal size={15} />
               </button>
@@ -356,23 +358,34 @@ export function CatalogClient({
                   gap: 12,
                 }}
               >
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
                   <span style={{ fontSize: 13, fontWeight: 600 }}>Sort &amp; Filters</span>
-                  {hasActiveFilter && (
+                  <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+                    {hasActiveFilter && (
+                      <button
+                        type="button"
+                        className="btn-light"
+                        style={{ padding: '4px 12px', fontSize: 11.5 }}
+                        onClick={() => {
+                          setSelectedPlantId('all');
+                          setSortBy('newest');
+                          setIncludeZero(false);
+                          void refreshCatalog(false, 'all');
+                        }}
+                      >
+                        Reset
+                      </button>
+                    )}
                     <button
                       type="button"
                       className="btn-light"
-                      style={{ padding: '4px 12px', fontSize: 11.5 }}
-                      onClick={() => {
-                        setSelectedPlantId('all');
-                        setSortBy('newest');
-                        setIncludeZero(false);
-                        void refreshCatalog(false, 'all');
-                      }}
+                      style={{ padding: '4px 8px', fontSize: 11.5 }}
+                      onClick={() => setFilterOpen(false)}
+                      aria-label="Close filters"
                     >
-                      Reset
+                      <X size={14} />
                     </button>
-                  )}
+                  </div>
                 </div>
 
                 <div>
@@ -466,11 +479,27 @@ export function CatalogClient({
 
           <div className="meta-row">
             <span>
-              Showing {visibleSlice.length.toLocaleString()} of {filtered.length.toLocaleString()} live styles
+              {plants.length} plants · {filtered.length.toLocaleString()} live styles
+              {refreshing ? ' · Updating...' : ''}
             </span>
+            {visibleSlice.length < filtered.length && (
+              <span>Showing {visibleSlice.length.toLocaleString()}</span>
+            )}
           </div>
 
-          {filtered.length === 0 ? (
+          {refreshing ? (
+            <div className="grid" aria-busy="true" aria-label="Refreshing live stock">
+              {Array.from({ length: 8 }).map((_, i) => (
+                <div key={i} className="skeleton-card">
+                  <div className="skeleton" style={{ aspectRatio: '4 / 5', borderRadius: 0 }} />
+                  <div style={{ padding: 12, display: 'flex', flexDirection: 'column', gap: 8 }}>
+                    <div className="skeleton" style={{ width: '58%', height: 15 }} />
+                    <div className="skeleton" style={{ width: '76%', height: 12 }} />
+                  </div>
+                </div>
+              ))}
+            </div>
+          ) : filtered.length === 0 ? (
             <div className="empty-state panel">
               <div className="empty-title">No live stock matched</div>
               <div className="empty-sub">
@@ -479,8 +508,14 @@ export function CatalogClient({
                   : 'Try clearing your search or switching plant/category filters.'}
               </div>
               {isStaff && items.length === 0 && (
-                <Link href="/upload" className="btn-dark">
-                  <Upload size={15} /> Go to Plant Upload Portal
+                <Link
+                  href="/upload"
+                  className="btn-dark"
+                  onClick={() => setOpeningUpload(true)}
+                  style={{ opacity: openingUpload ? 0.75 : 1, pointerEvents: openingUpload ? 'none' : 'auto' }}
+                >
+                  {openingUpload ? <span className="btn-spinner" /> : <Upload size={15} />}
+                  {openingUpload ? 'Opening Upload Portal...' : 'Go to Plant Upload Portal'}
                 </Link>
               )}
             </div>
@@ -512,7 +547,7 @@ export function CatalogClient({
           {savedItems.length === 0 ? (
             <div className="empty-state panel">
               <div className="empty-title">No saved styles yet</div>
-              <div className="empty-sub">Tap the heart on any footwear card to bookmark it here.</div>
+              <div className="empty-sub">Click or tap the heart on any footwear card to bookmark it here.</div>
               <button type="button" className="btn-dark" onClick={() => setTab('home')}>
                 Browse Live Catalog
               </button>
@@ -534,7 +569,7 @@ export function CatalogClient({
           {bagItems.length === 0 ? (
             <div className="empty-state panel">
               <div className="empty-title">Your bag is empty</div>
-              <div className="empty-sub">Tap + on any article to add it to your WhatsApp order list.</div>
+              <div className="empty-sub">Click or tap + on any article to add it to your WhatsApp order list.</div>
               <button type="button" className="btn-dark" onClick={() => setTab('home')}>
                 Explore Collection
               </button>

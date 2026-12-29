@@ -594,7 +594,40 @@ private fun UserEditorSheet(
                     }
                 }
 
-                Text("Assigned Plants", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = AtelierColors.InkSecondary)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        if (subRole == "plant_head") "Plants Allowed to Upload Stock (select one or more)"
+                        else "Assigned Plants (view & orders only)",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = AtelierColors.InkSecondary,
+                        modifier = Modifier.weight(1f),
+                    )
+                    OutlinedButton(
+                        onClick = {
+                            selectedPlants = if (selectedPlants.size == plants.size) emptySet()
+                            else plants.map { it.id }.toSet()
+                        },
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp),
+                        shape = RoundedCornerShape(999.dp),
+                    ) {
+                        Text(
+                            if (selectedPlants.size == plants.size) "Clear" else "Select All",
+                            fontSize = 11.sp,
+                            color = AtelierColors.Ink,
+                        )
+                    }
+                }
+                Text(
+                    if (subRole == "plant_head") "${selectedPlants.size} of ${plants.size} selected — user can upload TallyPrime JSON stock for these plant(s)."
+                    else "${selectedPlants.size} of ${plants.size} selected — read-only plant access.",
+                    fontSize = 11.sp,
+                    color = AtelierColors.InkMuted,
+                )
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     plants.forEach { plant ->
                         val checked = selectedPlants.contains(plant.id)

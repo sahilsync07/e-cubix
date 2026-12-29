@@ -16,11 +16,12 @@ export default async function HomePage() {
 
   const db = await getStore();
   let source = 'primary_db';
-  let plants = await db.getPlants();
+  let plants: Awaited<ReturnType<typeof db.getPlants>> = [];
   let items: AggregatedCatalogItem[] = [];
 
   try {
-    const rows = await db.listStockRows();
+    const [fetchedPlants, rows] = await Promise.all([db.getPlants(), db.listStockRows()]);
+    plants = fetchedPlants;
     items = aggregatePlantStock(rows, plants, { includeZero: false });
   } catch {
     try {
@@ -29,6 +30,7 @@ export default async function HomePage() {
       plants = snap.plants;
       items = aggregatePlantStock(snap.stockRows, snap.plants, { includeZero: false });
     } catch {
+      plants = await db.getPlants().catch(() => []);
       items = [];
     }
   }

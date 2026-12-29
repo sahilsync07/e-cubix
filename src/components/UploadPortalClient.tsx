@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { ArrowLeft, CheckCircle2, FileJson, History, RotateCcw, Upload } from 'lucide-react';
 import { COLOR_HEX } from '@/lib/constants';
 import { decodeAndParseStockJsonBytes } from '@/lib/tally/decode-json-bytes';
@@ -34,6 +34,7 @@ export function UploadPortalClient({
   uploadablePlants,
   initialUploads,
 }: UploadPortalClientProps) {
+  const router = useRouter();
   const [selectedPlantId, setSelectedPlantId] = useState(uploadablePlants[0]?.id || '');
   const [fileName, setFileName] = useState<string>('');
   const [rawJson, setRawJson] = useState<unknown>(null);
@@ -41,6 +42,9 @@ export function UploadPortalClient({
   const [uploads, setUploads] = useState<UploadSummaryRow[]>(initialUploads);
   const [loadingPreview, setLoadingPreview] = useState(false);
   const [publishing, setPublishing] = useState(false);
+  const [rollingBackId, setRollingBackId] = useState<string | null>(null);
+  const [navBackPending, setNavBackPending] = useState(false);
+  const [dragActive, setDragActive] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
   const [onlyMissingImg, setOnlyMissingImg] = useState(false);
@@ -127,23 +131,28 @@ export function UploadPortalClient({
   }
 
   async function handleRollback(uploadId: string) {
+    setRollingBackId(uploadId);
     setError(null);
     setSuccessMsg(null);
-    const res = await fetch('/api/stock/uploads', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ action: 'rollback', uploadId }),
-    });
-    const data = (await res.json()) as { error?: string };
-    if (!res.ok) {
-      setError(data.error || 'Rollback failed');
-      return;
-    }
-    setSuccessMsg('Rolled back plant stock to selected snapshot.');
-    const listRes = await fetch('/api/stock/uploads');
-    if (listRes.ok) {
-      const listData = (await listRes.json()) as { uploads: UploadSummaryRow[] };
-      setUploads(listData.uploads);
+    try {
+      const res = await fetch('/api/stock/uploads', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'rollback', uploadId }),
+      });
+      const data = (await res.json()) as { error?: string };
+      if (!res.ok) {
+        setError(data.error || 'Rollback failed');
+        return;
+      }
+      setSuccessMsg('Rolled back plant stock to selected snapshot.');
+      const listRes = await fetch('/api/stock/uploads');
+      if (listRes.ok) {
+        const listData = (await listRes.json()) as { uploads: UploadSummaryRow[] };
+        setUploads(listData.uploads);
+      }
+    } finally {
+      setRollingBackId(null);
     }
   }
 
@@ -153,7 +162,8 @@ export function UploadPortalClient({
 
   return (
     <div className="app">
-      <AppHeader user={user} subtitle={`${user.name} · Plant Stock JSON Portal`} />
+      {navBackPending && <div className="nav-progress-bar" role="progressbar" aria-label="Opening catalog" />}
+      <AppHeader user={user} />
 
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14, flexWrap: 'wrap', gap: 10 }}>
         <div>
@@ -164,9 +174,18 @@ export function UploadPortalClient({
             Upload TallyPrime <code>StkGrpSum.json</code> or flat JSON. Only the selected plant&apos;s stock updates.
           </p>
         </div>
-        <Link href="/" className="btn-light">
-          <ArrowLeft size={15} /> View Live Catalog
-        </Link>
+        <button
+          type="button"
+          className="btn-light"
+          disabled={navBackPending}
+          onClick={() => {
+            setNavBackPending(true);
+            router.push('/');
+          }}
+        >
+          {navBackPending ? <span className="btn-spinner" /> : <ArrowLeft size={15} />}
+          Catalog
+        </button>
       </div>
 
       {uploadablePlants.length === 0 ? (
@@ -204,26 +223,42 @@ export function UploadPortalClient({
               <div>
                 <label className="field-label">Upload TallyPrime JSON File</label>
                 <label
+                  onDragOver={(e) => {
+                    e.preventDefault();
+                    setDragActive(true);
+                  }}
+                  onDragLeave={() => setDragActive(false)}
+                  onDrop={(e) => {
+                    e.preventDefault();
+                    setDragActive(false);
+                    void handleFileSelected(e.dataTransfer.files?.[0]);
+                  }}
                   style={{
                     display: 'flex',
+                    flexDirection: 'column',
                     alignItems: 'center',
                     justifyContent: 'center',
-                    gap: 10,
-                    padding: '11px 16px',
-                    borderRadius: 14,
-                    border: '1.5px dashed #cbd5e1',
-                    background: '#fff',
-                    cursor: 'pointer',
+                    gap: 6,
+                    padding: '18px 16px',
+                    borderRadius: 16,
+                    border: dragActive ? '2px dashed #111111' : '1.5px dashed #cbd5e1',
+                    background: dragActive ? '#F8F9FB' : '#fff',
+                    cursor: loadingPreview ? 'wait' : 'pointer',
                     fontSize: 13.5,
                     fontWeight: 500,
+                    textAlign: 'center',
                   }}
                 >
-                  <FileJson size={17} />
-                  <span>{fileName ? fileName : 'Choose StkGrpSum.json or .json'}</span>
+                  {loadingPreview ? <span className="btn-spinner" /> : <FileJson size={20} />}
+                  <span>{loadingPreview ? 'Parsing JSON...' : fileName || 'Drop or choose StkGrpSum.json'}</span>
+                  <span style={{ fontSize: 11.5, color: 'var(--ink-muted)', fontWeight: 400 }}>
+                    Supports UTF-8 &amp; UTF-16 TallyPrime exports
+                  </span>
                   <input
                     type="file"
                     accept=".json,application/json"
                     style={{ display: 'none' }}
+                    disabled={loadingPreview}
                     onChange={(e) => void handleFileSelected(e.target.files?.[0])}
                   />
                 </label>
@@ -231,8 +266,9 @@ export function UploadPortalClient({
             </div>
 
             {loadingPreview && (
-              <div style={{ fontSize: 13, color: 'var(--ink-secondary)' }}>
-                Parsing JSON & auto-linking against ImageKit `/cubix` catalog...
+              <div style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontSize: 13, color: 'var(--ink-secondary)' }}>
+                <span className="btn-spinner" />
+                Parsing JSON &amp; auto-linking against ImageKit /cubix catalog...
               </div>
             )}
 
@@ -267,7 +303,7 @@ export function UploadPortalClient({
                   onClick={() => void handlePublish()}
                   disabled={publishing}
                 >
-                  <Upload size={15} />
+                  {publishing ? <span className="btn-spinner" /> : <Upload size={15} />}
                   {publishing ? 'Publishing...' : 'Confirm & Publish Live'}
                 </button>
               </div>
@@ -425,9 +461,15 @@ export function UploadPortalClient({
                             type="button"
                             className="btn-light"
                             style={{ padding: '6px 12px', fontSize: 11.5 }}
+                            disabled={rollingBackId === u.id}
                             onClick={() => void handleRollback(u.id)}
                           >
-                            <RotateCcw size={13} /> Restore
+                            {rollingBackId === u.id ? (
+                              <span className="btn-spinner" />
+                            ) : (
+                              <RotateCcw size={13} />
+                            )}
+                            {rollingBackId === u.id ? 'Restoring...' : 'Restore'}
                           </button>
                         </td>
                       </tr>

@@ -154,7 +154,8 @@ export default function LoginPage() {
           )}
 
           <button type="submit" className="btn-dark" style={{ width: '100%', marginTop: 4 }} disabled={loading}>
-            {loading ? 'Verifying...' : 'Sign In'}
+            {loading && <span className="btn-spinner" />}
+            {loading ? 'Signing in...' : 'Sign In'}
           </button>
         </form>
       </div>
