@@ -4,8 +4,7 @@ export default function UploadLoading() {
       <div className="nav-progress-bar" />
       <header className="app-header">
         <div className="brand">
-          <div className="skeleton" style={{ width: 112, height: 34 }} />
-          <div className="skeleton skeleton-pill" style={{ width: 140, height: 14 }} />
+          <div className="skeleton" style={{ width: 112, height: 36 }} />
         </div>
         <div className="header-actions">
           <div className="skeleton" style={{ width: 42, height: 42, borderRadius: '50%' }} />

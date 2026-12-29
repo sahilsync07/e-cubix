@@ -285,10 +285,12 @@ export function CatalogClient({
 
   return (
     <div className="app">
-      <AppHeader
-        user={user}
-        subtitle={source === 'github_mirror' ? `${user.name} · Backup View` : undefined}
-      />
+      <AppHeader user={user} />
+      {source === 'github_mirror' && (
+        <div style={{ marginBottom: 10 }}>
+          <span className="badge-pill badge-warn">Showing backup mirror snapshot</span>
+        </div>
+      )}
 
       {tab === 'home' && (
         <section>

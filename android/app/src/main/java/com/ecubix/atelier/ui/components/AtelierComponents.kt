@@ -42,6 +42,8 @@ import androidx.compose.material.icons.outlined.ShoppingBag
 import androidx.compose.material.icons.outlined.Upload
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
@@ -54,6 +56,10 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -92,6 +98,22 @@ fun AtelierHeader(
 ) {
     val canUpload = user.role == "super_admin" ||
         (user.role == "admin" && user.plants.any { it.canUpload })
+    val roleLabel = when {
+        user.role == "super_admin" -> "Super Admin"
+        user.role == "distributor" -> "Distributor"
+        user.subRole == "executive" -> "Executive"
+        else -> "Plant Head"
+    }
+    val initials = remember(user.name) {
+        val parts = user.name.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }
+        when {
+            parts.isEmpty() -> "U"
+            parts.size == 1 -> parts[0].take(1).uppercase()
+            else -> "${parts.first().first()}${parts.last().first()}".uppercase()
+        }
+    }
+    val uploadPlantCount = if (user.role == "super_admin") 7 else user.plants.count { it.canUpload }
+    var profileMenuExpanded by remember { mutableStateOf(false) }
 
     Row(
         modifier = Modifier
@@ -100,25 +122,17 @@ fun AtelierHeader(
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Column(
+        Box(
             modifier = Modifier
                 .weight(1f)
                 .clickable(onClick = onHomeClick),
-            verticalArrangement = Arrangement.spacedBy(2.dp),
+            contentAlignment = Alignment.CenterStart,
         ) {
             Image(
                 painter = painterResource(id = R.drawable.cubix_logo),
                 contentDescription = "Cubix",
-                modifier = Modifier.height(30.dp),
+                modifier = Modifier.height(34.dp),
                 contentScale = ContentScale.Fit,
-            )
-            Text(
-                text = subtitle,
-                style = MaterialTheme.typography.labelMedium,
-                fontSize = 11.sp,
-                color = AtelierColors.InkSecondary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
             )
         }
 
@@ -170,12 +184,92 @@ fun AtelierHeader(
                     }
                 }
             }
-            CircularIconAction(
-                icon = Icons.AutoMirrored.Outlined.Logout,
-                contentDescription = "Sign Out",
-                active = false,
-                onClick = onLogoutClick,
-            )
+            Box {
+                Surface(
+                    onClick = { profileMenuExpanded = true },
+                    shape = CircleShape,
+                    color = AtelierColors.Ink,
+                    modifier = Modifier.size(40.dp),
+                    shadowElevation = 2.dp,
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Text(
+                            text = initials,
+                            color = Color.White,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Bold,
+                        )
+                    }
+                }
+
+                DropdownMenu(
+                    expanded = profileMenuExpanded,
+                    onDismissRequest = { profileMenuExpanded = false },
+                    containerColor = Color.White,
+                ) {
+                    Column(
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                        verticalArrangement = Arrangement.spacedBy(3.dp),
+                    ) {
+                        Text(user.name, fontWeight = FontWeight.Bold, fontSize = 14.sp, color = AtelierColors.Ink)
+                        Text(user.phone, fontSize = 12.sp, color = AtelierColors.InkSecondary)
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            modifier = Modifier.padding(top = 4.dp),
+                        ) {
+                            StatusPill(text = roleLabel, tone = BadgeTone.MUTED)
+                            if (uploadPlantCount > 0) {
+                                StatusPill(
+                                    text = if (user.role == "super_admin") "All 7 plants" else "$uploadPlantCount upload",
+                                    tone = BadgeTone.OK,
+                                )
+                            }
+                        }
+                    }
+                    HorizontalDivider(color = AtelierColors.Border)
+                    DropdownMenuItem(
+                        text = { Text("Catalog") },
+                        onClick = {
+                            profileMenuExpanded = false
+                            onHomeClick()
+                        },
+                    )
+                    if (canUpload) {
+                        DropdownMenuItem(
+                            text = { Text("Upload Stock") },
+                            onClick = {
+                                profileMenuExpanded = false
+                                onUploadClick()
+                            },
+                        )
+                    }
+                    if (user.role == "super_admin") {
+                        DropdownMenuItem(
+                            text = { Text("Admin Console") },
+                            onClick = {
+                                profileMenuExpanded = false
+                                onAdminClick()
+                            },
+                        )
+                    }
+                    HorizontalDivider(color = AtelierColors.Border)
+                    DropdownMenuItem(
+                        text = { Text("Sign Out", color = Color(0xFF991B1B), fontWeight = FontWeight.Medium) },
+                        leadingIcon = {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Outlined.Logout,
+                                contentDescription = null,
+                                tint = Color(0xFF991B1B),
+                                modifier = Modifier.size(18.dp),
+                            )
+                        },
+                        onClick = {
+                            profileMenuExpanded = false
+                            onLogoutClick()
+                        },
+                    )
+                }
+            }
         }
     }
 }
