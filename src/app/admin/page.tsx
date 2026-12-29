@@ -12,12 +12,12 @@ export default async function AdminPage() {
   if (user.role !== 'super_admin') redirect('/');
 
   const db = await getStore();
-  const [plants, users, aliases, settings, catalog, stockRows] = await Promise.all([
+  const [plants, users, aliases, settings, catalogCount, stockRows] = await Promise.all([
     db.getPlants(),
     db.listUsers(),
     db.listImageAliases(),
     db.getSettings(),
-    db.getImageCatalog(),
+    db.countImageCatalog ? db.countImageCatalog() : db.getImageCatalog().then((c) => c.length),
     db.listStockRows(),
   ]);
 
@@ -54,7 +54,7 @@ export default async function AdminPage() {
       }}
       initialUsers={users.map(toPublicUser)}
       initialIkData={{
-        catalogCount: catalog.length,
+        catalogCount,
         lastImageKitSyncAt: settings.lastImageKitSyncAt,
         aliases,
         unmatchedActiveItems: Array.from(unmatchedMap.values()),

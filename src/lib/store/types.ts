@@ -49,6 +49,7 @@ export interface StoreAdapter {
   upsertUser(input: UpsertUserInput): Promise<UserProfile>;
   touchUserLogin(userId: string): Promise<void>;
   getImageCatalog(): Promise<ImageCatalogEntry[]>;
+  countImageCatalog?(): Promise<number>;
   replaceImageCatalog(entries: ImageCatalogEntry[]): Promise<void>;
   upsertImageCatalogEntry(entry: ImageCatalogEntry): Promise<void>;
   deleteImageCatalogByFileId(fileId: string): Promise<void>;

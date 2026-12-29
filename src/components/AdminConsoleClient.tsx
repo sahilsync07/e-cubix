@@ -13,6 +13,7 @@ import {
   ShieldAlert,
   UserPlus,
   Users,
+  X,
 } from 'lucide-react';
 import type { ImageAlias, Plant, PublicUser, SubRole, UserRole } from '@/lib/types';
 import { AppHeader, formatRoleLabel } from './AppHeader';
@@ -85,7 +86,8 @@ export function AdminConsoleClient({
   const [savingAlias, setSavingAlias] = useState(false);
   const [mirrorActionBusy, setMirrorActionBusy] = useState<'push' | 'restore' | null>(null);
 
-  // Add/Edit user form state
+  // Add/Edit user modal state
+  const [userModalOpen, setUserModalOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [uName, setUName] = useState('');
   const [uPhone, setUPhone] = useState('');
@@ -108,6 +110,17 @@ export function AdminConsoleClient({
     const id = setTimeout(() => setToast(null), 2400);
     return () => clearTimeout(id);
   }, [toast]);
+
+  useEffect(() => {
+    if (!userModalOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !savingUser) {
+        setUserModalOpen(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [userModalOpen, savingUser]);
 
   const refreshUsers = useCallback(async () => {
     const res = await fetch('/api/admin/users', { cache: 'no-store' });
@@ -153,6 +166,11 @@ export function AdminConsoleClient({
     }
   }
 
+  function openAddUserModal() {
+    resetUserForm();
+    setUserModalOpen(true);
+  }
+
   function startEditUser(u: PublicUser) {
     setEditingId(u.id);
     setUName(u.name);
@@ -164,6 +182,7 @@ export function AdminConsoleClient({
     setURequireDaily(u.requireDailyCode);
     setUPlants(u.plants.map((p) => p.plantId));
     setActiveTab('users');
+    setUserModalOpen(true);
   }
 
   async function handleSaveUser(e: React.FormEvent) {
@@ -206,6 +225,7 @@ export function AdminConsoleClient({
       }
       showToast(editingId ? 'User updated' : 'User added to whitelist');
       resetUserForm();
+      setUserModalOpen(false);
       await refreshUsers();
     } catch {
       showToast('Network error while saving user');
@@ -505,175 +525,15 @@ export function AdminConsoleClient({
       {/* TAB 2: WHITELIST USERS */}
       {activeTab === 'users' && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-          <form className="panel" onSubmit={handleSaveUser} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <h2 className="serif-title" style={{ fontSize: 20, display: 'flex', alignItems: 'center', gap: 8 }}>
-                <UserPlus size={18} />
-                {editingId ? 'Edit User' : 'Add User'}
+          <div className="panel">
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14, flexWrap: 'wrap', gap: 10 }}>
+              <h2 className="serif-title" style={{ fontSize: 20 }}>
+                Users ({users.length})
               </h2>
-              {editingId && (
-                <button type="button" className="btn-light" onClick={resetUserForm} disabled={savingUser}>
-                  Cancel Edit
-                </button>
-              )}
-            </div>
-
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 12 }}>
-              <div>
-                <label className="field-label">Full Name</label>
-                <input
-                  className="input-box"
-                  placeholder="e.g. Fawas Sir"
-                  value={uName}
-                  onChange={(e) => setUName(e.target.value)}
-                  required
-                />
-              </div>
-              <div>
-                <label className="field-label">Mobile Number</label>
-                <input
-                  className="input-box"
-                  placeholder="10-digit mobile number"
-                  value={uPhone}
-                  onChange={(e) => setUPhone(e.target.value)}
-                  required
-                />
-              </div>
-              <div>
-                <label className="field-label">Role</label>
-                <select
-                  className="select-box"
-                  value={uRole}
-                  onChange={(e) => handleRoleChange(e.target.value as UserRole)}
-                >
-                  <option value="distributor">Distributor</option>
-                  <option value="admin">Admin</option>
-                  <option value="super_admin">Super Admin</option>
-                </select>
-              </div>
-              {uRole === 'admin' && (
-                <div>
-                  <label className="field-label">Admin Type</label>
-                  <select
-                    className="select-box"
-                    value={uSubRole}
-                    onChange={(e) => setUSubRole(e.target.value as SubRole)}
-                  >
-                    <option value="plant_head">Plant Head (Upload Stock)</option>
-                    <option value="executive">Executive (View Only)</option>
-                  </select>
-                </div>
-              )}
-              <div>
-                <label className="field-label">
-                  {editingId ? 'New Password (optional)' : 'Password'}
-                </label>
-                <input
-                  className="input-box"
-                  type="text"
-                  placeholder={editingId ? 'Leave blank to keep current' : 'Min 4 characters'}
-                  value={uPin}
-                  onChange={(e) => setUPin(e.target.value)}
-                  required={!editingId}
-                />
-              </div>
-            </div>
-
-            {uRole === 'admin' && (
-              <div
-                style={{
-                  background: '#F8F9FB',
-                  border: '1px solid var(--border)',
-                  borderRadius: 16,
-                  padding: '12px 14px',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  gap: 10,
-                }}
-              >
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
-                  <div>
-                    <div className="field-label" style={{ marginBottom: 2 }}>
-                      {uSubRole === 'plant_head'
-                        ? 'Plants Allowed to Upload Stock (select one or more)'
-                        : 'Assigned Plants (view & orders only)'}
-                    </div>
-                    <div style={{ fontSize: 11.5, color: 'var(--ink-secondary)' }}>
-                      {uSubRole === 'plant_head'
-                        ? `${uPlants.length} of ${plants.length} selected — user can upload TallyPrime JSON stock for these plant(s).`
-                        : `${uPlants.length} of ${plants.length} selected — read-only plant access.`}
-                    </div>
-                  </div>
-                  <div style={{ display: 'flex', gap: 6 }}>
-                    <button
-                      type="button"
-                      className="btn-light"
-                      style={{ padding: '4px 10px', fontSize: 11.5 }}
-                      onClick={() => setUPlants(plants.map((p) => p.id))}
-                    >
-                      Select All
-                    </button>
-                    {uPlants.length > 0 && (
-                      <button
-                        type="button"
-                        className="btn-light"
-                        style={{ padding: '4px 10px', fontSize: 11.5 }}
-                        onClick={() => setUPlants([])}
-                      >
-                        Clear
-                      </button>
-                    )}
-                  </div>
-                </div>
-
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-                  {plants.map((p) => {
-                    const checked = uPlants.includes(p.id);
-                    return (
-                      <label key={p.id} className={`chip ${checked ? 'active' : ''}`} style={{ cursor: 'pointer' }}>
-                        <input
-                          type="checkbox"
-                          checked={checked}
-                          style={{ display: 'none' }}
-                          onChange={() =>
-                            setUPlants((prev) =>
-                              checked ? prev.filter((x) => x !== p.id) : [...prev, p.id],
-                            )
-                          }
-                        />
-                        <span className="checkbox-indicator">{checked && <Check size={11} strokeWidth={3} />}</span>
-                        {p.name}
-                      </label>
-                    );
-                  })}
-                </div>
-              </div>
-            )}
-
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 18, alignItems: 'center' }}>
-              <label style={{ fontSize: 13, display: 'inline-flex', alignItems: 'center', gap: 6, cursor: 'pointer' }}>
-                <input type="checkbox" checked={uActive} onChange={(e) => setUActive(e.target.checked)} />
-                Active Account
-              </label>
-              <label style={{ fontSize: 13, display: 'inline-flex', alignItems: 'center', gap: 6, cursor: 'pointer' }}>
-                <input
-                  type="checkbox"
-                  checked={uRequireDaily}
-                  onChange={(e) => setURequireDaily(e.target.checked)}
-                />
-                Require Code at Login
-              </label>
-              <button type="submit" className="btn-dark" style={{ marginLeft: 'auto' }} disabled={savingUser}>
-                {savingUser && <span className="btn-spinner" />}
-                {savingUser ? 'Saving...' : editingId ? 'Save Changes' : 'Add User'}
+              <button type="button" className="btn-dark" onClick={openAddUserModal}>
+                <UserPlus size={15} /> Add User
               </button>
             </div>
-          </form>
-
-          <div className="panel">
-            <h2 className="serif-title" style={{ fontSize: 19, marginBottom: 12 }}>
-              Users ({users.length})
-            </h2>
             <div className="table-wrap">
               <table className="data-table">
                 <thead>
@@ -691,10 +551,10 @@ export function AdminConsoleClient({
                     const isRevoking = revokingUserId === u.id;
                     return (
                       <tr key={u.id}>
-                        <td style={{ fontWeight: 600 }}>{u.name}</td>
-                        <td>{u.phone}</td>
-                        <td>
-                          <span className="badge-pill badge-muted">
+                        <td style={{ fontWeight: 600, whiteSpace: 'nowrap' }}>{u.name}</td>
+                        <td style={{ whiteSpace: 'nowrap' }}>{u.phone}</td>
+                        <td style={{ whiteSpace: 'nowrap' }}>
+                          <span className="badge-pill badge-muted" style={{ whiteSpace: 'nowrap' }}>
                             {formatRoleLabel(u.role, u.subRole)}
                           </span>
                         </td>
@@ -705,11 +565,11 @@ export function AdminConsoleClient({
                               ? `${u.plants.map((p) => plantNameMap.get(p.plantId) || p.plantId).join(', ')} (${u.plants.some((p) => p.canUpload) ? 'Upload' : 'View'})`
                               : '—'}
                         </td>
-                        <td>
+                        <td style={{ whiteSpace: 'nowrap' }}>
                           {u.isActive ? (
-                            <span className="badge-pill badge-ok">Active</span>
+                            <span className="badge-pill badge-ok" style={{ whiteSpace: 'nowrap' }}>Active</span>
                           ) : (
-                            <span className="badge-pill badge-danger">Suspended</span>
+                            <span className="badge-pill badge-danger" style={{ whiteSpace: 'nowrap' }}>Suspended</span>
                           )}
                         </td>
                         <td>
@@ -939,6 +799,204 @@ export function AdminConsoleClient({
               {mirrorActionBusy === 'restore' ? 'Restoring...' : 'Restore from Backup'}
             </button>
           </div>
+        </div>
+      )}
+
+      {userModalOpen && (
+        <div
+          className="modal-bg"
+          onClick={() => {
+            if (!savingUser) setUserModalOpen(false);
+          }}
+        >
+          <form
+            className="modal-sheet"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="user-modal-title"
+            style={{ display: 'flex', flexDirection: 'column', gap: 14, maxWidth: 560, padding: '22px 20px' }}
+            onSubmit={handleSaveUser}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
+              <h2 id="user-modal-title" className="serif-title" style={{ fontSize: 22, display: 'flex', alignItems: 'center', gap: 8 }}>
+                <UserPlus size={19} />
+                {editingId ? 'Edit User' : 'Add User'}
+              </h2>
+              <button
+                type="button"
+                className="icon-btn"
+                onClick={() => setUserModalOpen(false)}
+                disabled={savingUser}
+                aria-label="Close user dialog"
+              >
+                <X size={17} />
+              </button>
+            </div>
+
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: 12 }}>
+              <div>
+                <label className="field-label">Full Name</label>
+                <input
+                  className="input-box"
+                  placeholder="e.g. Fawas Sir"
+                  value={uName}
+                  onChange={(e) => setUName(e.target.value)}
+                  required
+                  autoFocus
+                />
+              </div>
+              <div>
+                <label className="field-label">Mobile Number</label>
+                <input
+                  className="input-box"
+                  placeholder="10-digit mobile number"
+                  value={uPhone}
+                  onChange={(e) => setUPhone(e.target.value)}
+                  required
+                />
+              </div>
+              <div>
+                <label className="field-label">Role</label>
+                <select
+                  className="select-box"
+                  value={uRole}
+                  onChange={(e) => handleRoleChange(e.target.value as UserRole)}
+                >
+                  <option value="distributor">Distributor</option>
+                  <option value="admin">Admin</option>
+                  <option value="super_admin">Super Admin</option>
+                </select>
+              </div>
+              {uRole === 'admin' && (
+                <div>
+                  <label className="field-label">Admin Type</label>
+                  <select
+                    className="select-box"
+                    value={uSubRole}
+                    onChange={(e) => setUSubRole(e.target.value as SubRole)}
+                  >
+                    <option value="plant_head">Plant Head (Upload Stock)</option>
+                    <option value="executive">Executive (View Only)</option>
+                  </select>
+                </div>
+              )}
+              <div style={{ gridColumn: '1 / -1' }}>
+                <label className="field-label">
+                  {editingId ? 'New Password (optional)' : 'Password'}
+                </label>
+                <input
+                  className="input-box"
+                  type="text"
+                  placeholder={editingId ? 'Leave blank to keep current password' : 'Min 4 characters'}
+                  value={uPin}
+                  onChange={(e) => setUPin(e.target.value)}
+                  required={!editingId}
+                />
+              </div>
+            </div>
+
+            {uRole === 'admin' && (
+              <div
+                style={{
+                  background: '#F8F9FB',
+                  border: '1px solid var(--border)',
+                  borderRadius: 16,
+                  padding: '12px 14px',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: 10,
+                }}
+              >
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
+                  <div>
+                    <div className="field-label" style={{ marginBottom: 2 }}>
+                      {uSubRole === 'plant_head'
+                        ? 'Plants Allowed to Upload Stock (select one or more)'
+                        : 'Assigned Plants (view & orders only)'}
+                    </div>
+                    <div style={{ fontSize: 11.5, color: 'var(--ink-secondary)' }}>
+                      {uSubRole === 'plant_head'
+                        ? `${uPlants.length} of ${plants.length} selected — user can upload TallyPrime JSON stock for these plant(s).`
+                        : `${uPlants.length} of ${plants.length} selected — read-only plant access.`}
+                    </div>
+                  </div>
+                  <div style={{ display: 'flex', gap: 6 }}>
+                    <button
+                      type="button"
+                      className="btn-light"
+                      style={{ padding: '4px 10px', fontSize: 11.5 }}
+                      onClick={() => setUPlants(plants.map((p) => p.id))}
+                    >
+                      Select All
+                    </button>
+                    {uPlants.length > 0 && (
+                      <button
+                        type="button"
+                        className="btn-light"
+                        style={{ padding: '4px 10px', fontSize: 11.5 }}
+                        onClick={() => setUPlants([])}
+                      >
+                        Clear
+                      </button>
+                    )}
+                  </div>
+                </div>
+
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+                  {plants.map((p) => {
+                    const checked = uPlants.includes(p.id);
+                    return (
+                      <label key={p.id} className={`chip ${checked ? 'active' : ''}`} style={{ cursor: 'pointer' }}>
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          style={{ display: 'none' }}
+                          onChange={() =>
+                            setUPlants((prev) =>
+                              checked ? prev.filter((x) => x !== p.id) : [...prev, p.id],
+                            )
+                          }
+                        />
+                        <span className="checkbox-indicator">{checked && <Check size={11} strokeWidth={3} />}</span>
+                        {p.name}
+                      </label>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 18, alignItems: 'center' }}>
+              <label style={{ fontSize: 13, display: 'inline-flex', alignItems: 'center', gap: 6, cursor: 'pointer' }}>
+                <input type="checkbox" checked={uActive} onChange={(e) => setUActive(e.target.checked)} />
+                Active Account
+              </label>
+              <label style={{ fontSize: 13, display: 'inline-flex', alignItems: 'center', gap: 6, cursor: 'pointer' }}>
+                <input
+                  type="checkbox"
+                  checked={uRequireDaily}
+                  onChange={(e) => setURequireDaily(e.target.checked)}
+                />
+                Require Code at Login
+              </label>
+            </div>
+
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 4 }}>
+              <button
+                type="button"
+                className="btn-light"
+                onClick={() => setUserModalOpen(false)}
+                disabled={savingUser}
+              >
+                Cancel
+              </button>
+              <button type="submit" className="btn-dark" disabled={savingUser}>
+                {savingUser && <span className="btn-spinner" />}
+                {savingUser ? 'Saving...' : editingId ? 'Save Changes' : 'Add User'}
+              </button>
+            </div>
+          </form>
         </div>
       )}
 

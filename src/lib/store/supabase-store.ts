@@ -288,6 +288,15 @@ export const supabaseStore: StoreAdapter = {
     return all;
   },
 
+  async countImageCatalog() {
+    const sb = getSupabaseAdmin();
+    const { count, error } = await sb
+      .from('cubix_image_catalog')
+      .select('id', { count: 'exact', head: true });
+    if (error) throw new Error(error.message);
+    return count ?? 0;
+  },
+
   async replaceImageCatalog(entries) {
     const sb = getSupabaseAdmin();
     const { error: delErr } = await sb.from('cubix_image_catalog').delete().neq('id', '');

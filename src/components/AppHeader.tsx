@@ -33,6 +33,12 @@ export function AppHeader({ user, subtitle, onBagClick, bagCount = 0 }: AppHeade
     setNavTarget(null);
   }, [pathname]);
 
+  useEffect(() => {
+    router.prefetch('/');
+    if (canUpload) router.prefetch('/upload');
+    if (user.role === 'super_admin') router.prefetch('/admin');
+  }, [router, canUpload, user.role]);
+
   function navigateWithLoader(href: string) {
     if (pathname === href || navTarget || loggingOut) return;
     setNavTarget(href);
